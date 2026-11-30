@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoxyLabs — Cloud Media CDN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050507;
+      --surface: rgba(16, 16, 20, 0.78);
+      --surface-hover: rgba(26, 26, 32, 0.88);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-bright: rgba(255, 255, 255, 0.22);
+      --text: #fafafa;
+      --muted: #8e8e98;
+      --accent: #ffffff;
+      --accent-text: #050507;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      /* Hilangkan kotak biru saat di-tap di HP */
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+
+    button, .dropzone, .tab-btn, .btn-mini {
+      user-select: none;
+      outline: none;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .main-wrapper {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin: auto 0;
+    }
+
+    /* Animated Grid & Ambient Glow */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(ellipse 85% 70% at 50% 50%, #000 45%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 50%, #000 45%, transparent 100%);
+      z-index: -2;
+      animation: gridMove 25s linear infinite;
+    }
+
+    @keyframes gridMove {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(36px); }
+    }
+
+    .ambient-glow {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 550px;
+      height: 450px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.055) 0%, transparent 70%);
+      filter: blur(55px);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    /* Navbar */
+    .navbar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 18px;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-box {
+      width: 28px;
+      height: 28px;
+      background: var(--accent);
+      color: var(--accent-text);
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: -0.05em;
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* Main Card with Spotlight */
+    .card {
+      width: 100%;
+      background: var(--surface);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      transition: border-color 0.3s ease;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        400px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(255, 255, 255, 0.06),
+        transparent 40%
+      );
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .card:hover::before {
+      opacity: 1;
+    }
+
+    .card-header {
+      margin-bottom: 18px;
+    }
+
+    .card-header h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 5px;
+    }
+
+    .card-header p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--border-bright);
+      border-radius: 16px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      background: rgba(255, 255, 255, 0.015);
+      position: relative;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .dropzone:active {
+      transform: scale(0.985);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .upload-icon {
+      width: 46px;
+      height: 46px;
+      margin: 0 auto 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      transition: transform 0.25s ease;
+    }
+
+    .dropzone:hover .upload-icon {
+      transform: translateY(-3px) scale(1.05);
+      border-color: var(--border-bright);
+    }
+
+    .dropzone h3 {
+      font-size: 0.96rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .dropzone p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .kbd-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    kbd {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text);
+      font-size: 0.7rem;
+    }
+
+    /* Progress Section */
+    .progress-section {
+      display: none;
+      margin-top: 20px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      padding: 16px;
+      border-radius: 12px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+    }
+
+    .file-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      max-width: 75%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .percent-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--accent);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #a1a1aa, #ffffff);
+      border-radius: 999px;
+      transition: width 0.15s ease;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.5);
+    }
+
+    /* Result Section */
+    .result-section {
+      display: none;
+      margin-top: 22px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .preview-wrapper {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .preview-media {
+      max-width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .media-stats {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(5, 5, 7, 0.8);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    /* Format Tabs */
+    .format-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border-color: var(--border-bright);
+    }
+
+    .url-bar {
+      display: flex;
+      gap: 8px;
+    }
+
+    .url-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .url-input:focus {
+      border-color: var(--border-bright);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: none;
+      padding: 0 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.83rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.97); }
+
+    /* Info Grid (Mengisi area kosong agar informatif) */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .info-box {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .info-box-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .info-box p {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Recent Uploads History */
+    .history-card {
+      width: 100%;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: none;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .history-header h2 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .btn-clear {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .btn-clear:hover { color: var(--danger); }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 11px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: background 0.2s;
+    }
+
+    .history-item:hover { background: var(--surface-hover); }
+
+    .history-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .history-thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: 7px;
+      object-fit: cover;
+      background: #000;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .history-info { overflow: hidden; }
+
+    .history-name {
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .btn-mini {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.74rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .btn-mini:active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding-top: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .footer strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 520px) {
+      .card { padding: 20px; }
+      .navbar { padding: 10px 14px; }
+      .info-grid { grid-template-columns: 1fr; gap: 8px; }
+      .url-bar { flex-direction: column; }
+      .btn-primary { padding: 11px; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-grid"></div>
+  <div class="ambient-glow"></div>
+
+  <div class="main-wrapper">
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="brand-group">
+        <div class="logo-box">R</div>
+        <span class="brand-name">RoxyLabs</span>
+      </div>
+      <div class="status-pill">
+        <span class="pulse-dot"></span>
+        <span>upload.roxylabs.my.id</span>
+      </div>
+    </nav>
+
+    <!-- Main Uploader Card -->
+    <main class="card" id="mainCard">
+      <div class="card-header">
+        <h1>Media Cloud Uploader</h1>
+        <p>Hosting cepat untuk menyimpan dan membagikan gambar, GIF, video, maupun audio dengan tautan langsung berbasis CDN.</p>
+      </div>
+
+      <div class="dropzone" id="dropzone">
+        <div class="upload-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <h3>Ketuk untuk memilih file, atau seret ke sini</h3>
+        <p>JPG, PNG, WEBP, GIF, MP4, WEBM, MP3 (Maks. 100 MB)</p>
+        <div class="kbd-hint">Mendukung tempel cepat via <kbd>Ctrl</kbd> + <kbd>V</kbd></div>
+        <input type="file" id="fileInput" hidden accept="image/*,video/*,audio/*" />
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="progress-section" id="progressSection">
+        <div class="progress-top">
+          <div class="file-meta" id="statusText">Menyiapkan unggahan...</div>
+          <span class="percent-badge" id="percentText">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <!-- Result Box -->
+      <div class="result-section" id="resultSection">
+        <div class="preview-wrapper">
+          <span class="media-stats" id="mediaStats"></span>
+          <div id="previewContainer" style="width: 100%; display: flex; justify-content: center;"></div>
+        </div>
+
+        <div class="format-tabs">
+          <button class="tab-btn active" data-format="url">Direct URL</button>
+          <button class="tab-btn" data-format="md">Markdown</button>
+          <button class="tab-btn" data-format="html">HTML Tag</button>
+        </div>
+
+        <div class="url-bar">
+          <input type="text" class="url-input" id="resultUrl" readonly />
+          <button class="btn-primary" id="copyBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Salin</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Feature Highlights -->
+    <section class="info-grid">
+      <div class="info-box">
+        <div class="info-box-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>CDN Global</span>
+        </div>
+        <p>Tautan media dimuat cepat dari server terdekat tanpa batas bandwidth harian.</p>
+      </div>
+      <div class="info-box">
+        <div class="info-box-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Hotlink Siap Pakai</span>
+        </div>
+        <p>Cocok untuk embed di website, bot WhatsApp/Telegram, forum, dan README.</p>
+      </div>
+      <div class="info-box">
+        <div class="info-box-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Transfer Aman</span>
+        </div>
+        <p>Unggahan terenkripsi langsung dengan otorisasi token server sekali pakai.</p>
+      </div>
+    </section>
+
+    <!-- Recent Uploads History -->
+    <section class="history-card" id="historyCard">
+      <div class="history-header">
+        <h2>Riwayat Unggahan Perangkat Ini</h2>
+        <button class="btn-clear" id="clearHistoryBtn">Hapus Semua</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div>Unggah file publik secara bertanggung jawab.</div>
+      <div>By <strong>RoxyLabs</strong> &bull; Cloud Infrastructure</div>
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast">Tautan disalin ke clipboard!</div>
+
+  <script>
+    const mainCard = document.getElementById('mainCard');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const progressSection = document.getElementById('progressSection');
+    const progressFill = document.getElementById('progressFill');
+    const statusText = document.getElementById('statusText');
+    const percentText = document.getElementById('percentText');
+    const resultSection = document.getElementById('resultSection');
+    const previewContainer = document.getElementById('previewContainer');
+    const mediaStats = document.getElementById('mediaStats');
+    const resultUrl = document.getElementById('resultUrl');
+    const copyBtn = document.getElementById('copyBtn');
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const historyCard = document.getElementById('historyCard');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    const toast = document.getElementById('toast');
+
+    let currentMedia = { url: '', name: '', type: '' };
+    let activeFormat = 'url';
+
+    mainCard.addEventListener('mousemove', (e) => {
+      const rect = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+      mainCard.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+    });
+
+    function showToast(msg) {
+      toast.innerText = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleUpload(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleUpload(fileInput.files[0]);
+    });
+
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === 'file') {
+          handleUpload(item.getAsFile());
+          break;
+        }
+      }
+    });
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFormat = btn.dataset.format;
+        updateFormattedOutput();
+      });
+    });
+
+    function updateFormattedOutput() {
+      const { url, name, type } = currentMedia;
+      if (!url) return;
+      if (activeFormat === 'url') {
+        resultUrl.value = url;
+      } else if (activeFormat === 'md') {
+        resultUrl.value = `![${name}](${url})`;
+      } else if (activeFormat === 'html') {
+        resultUrl.value = type === 'video'
+          ? `<video src="${url}" controls></video>`
+          : `<img src="${url}" alt="${name}" />`;
+      }
+    }
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(resultUrl.value);
+      showToast('Berhasil disalin ke clipboard!');
+    });
+
+    async function handleUpload(file) {
+      if (file.size > 100 * 1024 * 1024) {
+        return showToast('Ukuran file maksimal 100 MB!');
+      }
+
+      resultSection.style.display = 'none';
+      progressSection.style.display = 'block';
+      progressFill.style.width = '0%';
+      percentText.innerText = '0%';
+      statusText.innerText = `Menghubungkan server...`;
+
+      try {
+        const signRes = await fetch('/api/sign', { method: 'POST' });
+        if (!signRes.ok) throw new Error('Gagal meminta otorisasi server');
+        const { signature, timestamp, folder, cloudName, apiKey } = await signRes.json();
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('api_key', apiKey);
+        formData.append('timestamp', timestamp);
+        formData.append('signature', signature);
+        formData.append('folder', folder);
+
+        statusText.innerText = `Mengunggah: ${file.name}`;
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, true);
+
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const pct = Math.round((e.loaded / e.total) * 100);
+            progressFill.style.width = pct + '%';
+            percentText.innerText = pct + '%';
+          }
+        };
+
+        xhr.onload = () => {
+          const response = JSON.parse(xhr.responseText);
+          if (xhr.status === 200) {
+            progressSection.style.display = 'none';
+            showResult(response, file.name);
+          } else {
+            statusText.innerText = 'Gagal: ' + (response.error?.message || 'Error tidak diketahui');
+          }
+        };
+
+        xhr.onerror = () => {
+          statusText.innerText = 'Koneksi jaringan terputus.';
+        };
+
+        xhr.send(formData);
+      } catch (err) {
+        statusText.innerText = err.message;
+      }
+    }
+
+    function showResult(data, originalName) {
+      const customUrl = data.secure_url.replace(
+        /^https:\/\/res\.cloudinary\.com\/[^/]+/,
+        'https://upload.roxylabs.my.id/f'
+      );
+
+      currentMedia = {
+        url: customUrl,
+        name: originalName || data.original_filename,
+        type: data.resource_type
+      };
+
+      activeFormat = 'url';
+      tabBtns.forEach(b => b.classList.toggle('active', b.dataset.format === 'url'));
+      updateFormattedOutput();
+
+      mediaStats.innerText = `${data.format.toUpperCase()} • ${formatBytes(data.bytes)}`;
+      previewContainer.innerHTML = '';
+
+      if (data.resource_type === 'image') {
+        const img = document.createElement('img');
+        img.src = customUrl;
+        img.className = 'preview-media';
+        previewContainer.appendChild(img);
+      } else if (data.resource_type === 'video') {
+        const vid = document.createElement('video');
+        vid.src = customUrl;
+        vid.controls = true;
+        vid.className = 'preview-media';
+        previewContainer.appendChild(vid);
+      }
+
+      resultSection.style.display = 'block';
+      saveToHistory({
+        url: customUrl,
+        name: currentMedia.name,
+        size: formatBytes(data.bytes),
+        format: data.format.toUpperCase(),
+        type: data.resource_type
+      });
+      showToast('Unggahan selesai!');
+    }
+
+    function saveToHistory(item) {
+      const history = JSON.parse(localStorage.getItem('roxylabs_uploads') || '[]');
+      history.unshift(item);
+      if (history.length > 8) history.pop();
+      localStorage.setItem('roxylabs_uploads', JSON.stringify(history));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const history = JSON.parse(localStorage.getItem('roxylabs_uploads') || '[]');
+      if (!history.length) {
+        historyCard.style.display = 'none';
+        return;
+      }
+      historyCard.style.display = 'block';
+      historyList.innerHTML = history.map(item => `
+        <div class="history-item">
+          <div class="history-left">
+            ${item.type === 'image' 
+              ? `<img src="${item.url}" class="history-thumb" alt="thumb" />` 
+              : `<div class="history-thumb" style="display:grid;place-items:center;font-size:0.65rem;color:#8e8e98;">MEDIA</div>`
+            }
+            <div class="history-info">
+              <div class="history-name">${item.name}</div>
+              <div class="history-meta">${item.format} • ${item.size}</div>
+            </div>
+          </div>
+          <button class="btn-mini" onclick="copyQuick('${item.url}')">Salin</button>
+        </div>
+      `).join('');
+    }
+
+    window.copyQuick = (url) => {
+      navigator.clipboard.writeText(url);
+      showToast('Link riwayat disalin!');
+    };
+
+    clearHistoryBtn.addEventListener('click', () => {
+      localStorage.removeItem('roxylabs_uploads');
+      renderHistory();
+      showToast('Riwayat dibersihkan');
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
